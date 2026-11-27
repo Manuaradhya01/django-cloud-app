@@ -1,34 +1,46 @@
 # Django Cloud App
 
-Production repository for the 3-member Django + PostgreSQL + Docker application deployed on EC2.
+Production Django + PostgreSQL + Docker stack deployed on AWS EC2 (`16.112.237.107`).
 
 ## Live Environment
 
 - **Live URL:** `http://16.112.237.107`
-- **Reverse Proxy:** Host Nginx listens on port `80` and proxies traffic to `127.0.0.1:8000`.
+- **Reverse Proxy:** Host Nginx listens on port `80` and forwards traffic to `127.0.0.1:8000`.
 - **Production App Directory:** `/home/ubuntu/app`
+
+## Teammate Quickstart
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/Manuaradhya01/django-cloud-app.git
+   cd django-cloud-app
+   ```
+2. Create a local `.env` file (never commit `.env` to Git) containing:
+   ```env
+   DEBUG=True
+   SECRET_KEY=local-dev-secret-key
+   ALLOWED_HOSTS=localhost,127.0.0.1
+   POSTGRES_DB=app_db
+   POSTGRES_USER=app_user
+   POSTGRES_PASSWORD=local-dev-password
+   DB_HOST=db
+   DB_PORT=5432
+   ```
+3. Add your Django application files (`Dockerfile`, `requirements.txt`, `manage.py`, and the `config` project package) and test locally with:
+   ```bash
+   docker compose up --build
+   ```
+4. Push to `main` (or merge a PR into `main`) to trigger automatic CI/CD deployment to `http://16.112.237.107`.
 
 ## Backend Rules
 
-1. **Django Project Package:** Name the Django project configuration package `config` so `gunicorn config.wsgi:application --bind 0.0.0.0:8000` resolves cleanly.
-2. **Environment Variables:** Read all runtime configuration from environment variables (never commit `.env` to Git):
-   - `SECRET_KEY`
-   - `DEBUG`
-   - `ALLOWED_HOSTS`
-   - `POSTGRES_DB`
-   - `POSTGRES_USER`
-   - `POSTGRES_PASSWORD`
-   - `DB_HOST`
-   - `DB_PORT`
-3. **Dependencies (`requirements.txt`):** Include `gunicorn`, `psycopg2-binary`, and `whitenoise`.
-4. **Container Port (`Dockerfile`):** Expose port `8000` (`EXPOSE 8000`).
+1. **Django Project Package:** Name the Django project package `config` so `gunicorn config.wsgi:application --bind 0.0.0.0:8000` works out of the box.
+2. **Environment Variables:** Read `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DB_HOST`, and `DB_PORT` from environment variables. Never commit `.env`.
+3. **Required Python Packages (`requirements.txt`):** Include `gunicorn`, `psycopg2-binary`, and `whitenoise`.
+4. **Dockerfile:** Expose port `8000` (`EXPOSE 8000`).
 
 ## DevOps & CI/CD Rules
 
-1. **Database Service Name:** Keep the PostgreSQL service named `db` in `docker-compose.yml`; daily backups in `/home/ubuntu/backups/backup_db.sh` target the `db` container.
-2. **Web Port Binding:** Keep the `web` service bound to `127.0.0.1:8000:8000` so external traffic flows strictly through host Nginx on port `80`.
-3. **GitHub Repository Secrets:** Add the following secrets under **Settings → Secrets and variables → Actions**:
-   - `EC2_HOST`: `16.112.237.107`
-   - `EC2_USER`: `ubuntu`
-   - `EC2_SSH_KEY`: Private SSH key authorized for `ubuntu` on this server.
-4. **Auto-Deploy:** Pushing to `main` triggers `.github/workflows/deploy.yml`, which connects to EC2 via SSH, pulls `origin main`, rebuilds and restarts containers with `docker compose up -d --build`, and prunes dangling images.
+1. **Database Service Name:** Keep the PostgreSQL service named `db` in `docker-compose.yml` (`/home/ubuntu/backups/backup_db.sh` runs `pg_dump` against the `db` container daily at 2:00 AM).
+2. **Web Port Binding:** Keep `web` bound to `127.0.0.1:8000:8000` so external HTTP traffic routes through host Nginx on port `80`.
+3. **Auto-Deploy Workflow:** `.github/workflows/deploy.yml` runs on every push to `main` using `EC2_HOST`, `EC2_USER`, and `EC2_SSH_KEY` repository secrets to pull `origin main`, run `docker compose up -d --build`, prune old images, and verify `http://127.0.0.1:8000` responds cleanly.
