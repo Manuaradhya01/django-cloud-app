@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Cloud Deployment Monitoring</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+
+    <h1 class="text-primary text-center mt-4 mb-4">
+        Cloud Deployment & Monitoring Platform
+    </h1>
+
+    <form method="GET" class="container mb-4">
+      <div class="input-group">
+         <input type="text"
+               name="search"
+               class="form-control"
+               placeholder="Search application name..."
+               value="{{ search_query }}">
+         <button type="submit" class="btn btn-primary">Search</button>
+         <a href="{% url 'home' %}" class="btn btn-secondary">Clear</a>
+       </div>
+    </form>
+
+    <form method="GET" class="container mb-4">
+        <input type="hidden" name="search" value="{{ search_query }}">
+
+        <label class="form-label">Filter by Status</label>
+
+        <select name="status" class="form-select" onchange="this.form.submit()">
+            <option value="">All Deployments</option>
+            <option value="Pending" {% if status_filter == 'Pending' %}selected{% endif %}>Pending</option>
+            <option value="Running" {% if status_filter == 'Running' %}selected{% endif %}>Running</option>
+            <option value="Failed" {% if status_filter == 'Failed' %}selected{% endif %}>Failed</option>
+        </select>
+    </form>
+
+    <h4 class="text-center text-success mb-4">
+        Welcome, {{ request.user.username }}!
+    </h4>
+
+    <p class="text-center text-muted">
+        You are successfully logged in.
+    </p>
+
+    <!-- Dashboard Summary Cards -->
+    <div class="container mt-4">
+        <div class="row g-3">
+
+            <div class="col-md-3">
+                <div class="card shadow text-center p-3">
+                    <h5>Total Deployments</h5>
+                    <h2 class="text-primary">{{ total_deployments }}</h2>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card shadow text-center p-3">
+                    <h5>Running</h5>
+                    <h2 class="text-success">{{ running_deployments }}</h2>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card shadow text-center p-3">
+                    <h5>Pending</h5>
+                    <h2 class="text-warning">{{ pending_deployments }}</h2>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card shadow text-center p-3">
+                    <h5>Failed</h5>
+                    <h2 class="text-danger">{{ failed_deployments }}</h2>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Deployment Table -->
+    <div class="container mt-5">
+
+        <h3 class="text-dark mb-3">My Deployments</h3>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped table-hover text-center align-middle bg-white">
+
+                <tr>
+                    <th>Application Name</th>
+                    <th>Environment</th>
+                    <th>Status</th>
+                    <th>Server IP</th>
+                    <th>Created Date</th>
+                </tr>
+
+                {% for deployment in deployments %}
+                <tr>
+                    <td>{{ deployment.application_name }}</td>
+                    <a href="{% url 'deployment_details' deployment.id %}" 
+                    class="btn btn-info btn-sm mt">View Details</a>
+                    <td>{{ deployment.environment }}</td>
+                    <td>
+                        <span class="badge
+                        {% if deployment.status == 'Running' %}bg-success
+                        {% elif deployment.status == 'Failed' %}bg-danger
+                        {% else %}bg-warning text-dark{% endif %}">
+                            {{ deployment.status }}
+                        </span>
+
+                        <form method="POST"
+                              action="{% url 'update_deployment_status' deployment.id %}">
+                            {% csrf_token %}
+
+                            <select name="status" class="form-select form-select-sm mt-2">
+                                <option value="Pending" {% if deployment.status == 'Pending' %}selected{% endif %}>Pending</option>
+                                <option value="Running" {% if deployment.status == 'Running' %}selected{% endif %}>Running</option>
+                                <option value="Failed" {% if deployment.status == 'Failed' %}selected{% endif %}>Failed</option>
+                            </select>
+
+                            <button type="submit" class="btn btn-primary btn-sm mt-2">
+                                Update Status
+                            </button>
+                        </form>
+                    </td>
+
+                    <td>{{ deployment.server_ip|default:"Not assigned" }}</td>
+                    <td>{{ deployment.created_at }}</td>
+                </tr>
+
+                {% empty %}
+                <tr>
+                    <td colspan="5">No deployments found.</td>
+                </tr>
+                {% endfor %}
+
+            </table>
+        </div>
+
+        <div class="text-center mb-4">
+            <a href="{% url 'create_deployment' %}" class="btn btn-primary">
+                Create New Deployment
+            </a>
+        </div>
+
+        <div class="text-end mt-4">
+            <form method="POST" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger">
+                    Logout
+                </button>
+            </form>
+        </div>
+
+    </div>
+
+</body>
+</html>
